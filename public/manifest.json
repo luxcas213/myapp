@@ -1,7 +1,7 @@
 {
   "name": "Mi App",
   "short_name": "Mi App",
-  "description": "App personal: notas, tracker y notificaciones",
+  "description": "App personal: notas y tracker",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -4,6 +4,11 @@
 
 ## What this is
 
+**On hold since 2026-12-22:** the owner stopped using the app and will
+decide later what to reuse it for. **Push notifications were removed** that
+day (see the last section) — anything below that describes push, the cron
+sweep or "avisos" is history, not current behavior.
+
 A personal web app for a single user (the owner), meant to be installed on
 iOS via Safari's "Add to Home Screen" so it opens standalone (no browser
 chrome), like a native app. No OAuth, no public signup flow — login is
@@ -70,8 +75,7 @@ Recordatorios section below for why that was considered and rejected.
 - **PWA**: full installable PWA ("Instalable completa"), not just responsive
   web. `public/manifest.json`, `public/icons/*`, `appleWebApp` metadata in
   `src/app/layout.tsx`.
-- **Push**: native Web Push with VAPID (`web-push` package), not a third
-  party push service. Service worker at `public/sw.js`.
+- **Push**: removed 2026-12-22 (no service worker, no `web-push`).
 - **Git branches**: `main` = production (Vercel Production environment),
   `develop` = staging (Vercel Preview environment). The original scaffolding
   branch (`claude/vercel-mcp-connection-b515uw`) was merged into `main` and
@@ -100,8 +104,8 @@ Done:
 - At least one working login exists in the `User` table, created via
   `scripts/create-user.ts` — ask the owner rather than assuming a specific
   username/password; don't put real credentials in this file or in git.
-- `AUTH_SECRET` and VAPID keys are generated and set as Vercel env vars
-  (production/preview/development) — no longer placeholders.
+- `AUTH_SECRET` is set as a Vercel env var
+  (production/preview/development) — no longer a placeholder.
 - Notes CRUD on `src/app/(app)/notas/page.tsx` (moved out of the root page
   when the nav bar was added, see Recordatorios section below —
   `src/app/actions.ts`, `src/components/notes-list.tsx` unchanged)
@@ -109,10 +113,6 @@ Done:
   (2026-07-23, see "App icon + iOS splash screens" section below) are a
   generated house glyph, not real branding — regenerate when the owner
   has an actual logo.
-- Push notification plumbing: `public/sw.js`, `/api/push/subscribe`,
-  `/api/push/send` (manual test push to every stored subscription), client
-  component `src/components/push-manager.tsx` (now rendered on Home, see
-  below) — **now actually used for real reminders**, not just plumbing
 - **Recordatorios (reminders/to-do) + Progress — full feature, see its own
   section below.** A redesign of its create/confirm UI and tracking-type
   model (planned earlier 2026-07-23) was **implemented the same day** — see
@@ -705,3 +705,25 @@ the sluggish feeling. Didn't touch the Prisma/pg pool setup itself
 animation duration — the skeleton is the higher-leverage, lower-risk
 fix; revisit connection latency separately if this alone doesn't feel
 fast enough on-device.
+
+## Notifications removed — 2026-12-22
+
+Owner's call: nobody had used the app in months, so take notifications out
+now and decide later what to use the app for.
+
+Removed: `.github/workflows/reminders-cron.yml`, `/api/cron/reminders`,
+`/api/push/*`, `push-manager.tsx`, `lib/push.ts`, `public/sw.js`, the
+`recordatorios/confirmar/[notificationId]` screen, the "Avisos" section and
+push message field of the task form, and the `web-push` packages.
+Reminders, progress, confirm-from-list (`completar/[taskId]`) and notes
+work as before. `SIMPLE` tasks are now plain list entries.
+
+Deliberately kept: the `PushSubscription` and `TaskNotification` tables and
+`Task.message` (no migration, no data dropped), plus the now-unused VAPID /
+`CRON_SECRET` env vars in Vercel and the `APP_URL` / `CRON_SECRET` Actions
+secrets on GitHub.
+
+If push ever comes back, don't use GitHub Actions `schedule` as the clock:
+it ran about every 2 hours (median) instead of every 5 minutes, so most
+reminders never fired, and GitHub auto-disabled the workflow on 2026-09-22
+after 60 days without repo activity.

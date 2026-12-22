@@ -17,7 +17,7 @@ export default async function EditarTareaPage({
   const [task, tags] = await Promise.all([
     prisma.task.findUnique({
       where: { id },
-      include: { tags: true, notifications: true },
+      include: { tags: true },
     }),
     getAllTags(),
   ]);
@@ -36,7 +36,6 @@ export default async function EditarTareaPage({
             id: task.id,
             title: task.title,
             description: task.description,
-            message: task.message,
             trackingType: task.trackingType,
             confirmMode: task.confirmMode,
             formSchema: task.formSchema as FormFieldDef[] | null,
@@ -44,7 +43,6 @@ export default async function EditarTareaPage({
             dueHasTime: task.dueHasTime,
             recurrence: task.recurrence as Recurrence | null,
             tags: task.tags,
-            notifications: task.notifications,
           }}
           existingTags={tags.map((t) => t.name)}
         />

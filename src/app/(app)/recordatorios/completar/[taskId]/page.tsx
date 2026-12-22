@@ -10,9 +10,7 @@ export const dynamic = "force-dynamic";
 
 // Lets a COMPOUND task (slider or form) be confirmed directly from the task
 // list — tapping the reminder itself, instead of a quick toggle/checkbox —
-// without needing to wait for its push notification. Reuses the exact same
-// ConfirmScreen (slider or dynamic form) as the push-notification confirm
-// screen at recordatorios/confirmar/[notificationId].
+// using the ConfirmScreen (slider or dynamic form).
 export default async function CompletarPage({
   params,
 }: {

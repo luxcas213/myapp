@@ -1,4 +1,4 @@
-// Prisma schema — personal PWA (notes, tracker, push notifications)
+// Prisma schema — personal PWA (notes, tracker, reminders)
 // https://pris.ly/d/prisma-schema
 
 generator client {
@@ -41,6 +41,7 @@ model TrackerEntry {
   @@index([kind])
 }
 
+// Unused: push notifications were removed. Kept so no data gets dropped.
 model PushSubscription {
   id        String   @id @default(cuid())
   endpoint  String   @unique
@@ -49,7 +50,7 @@ model PushSubscription {
   createdAt DateTime @default(now())
 }
 
-// SIMPLE: notification only, no history/progress at all. COMPOUND: has
+// SIMPLE: just listed, no history/progress at all. COMPOUND: has
 // history/progress (streak, heatmap), confirmed via `confirmMode`.
 enum TrackingType {
   SIMPLE
@@ -81,8 +82,7 @@ model Task {
   dueDate      DateTime?
   dueHasTime   Boolean      @default(false)
   recurrence   Json?
-  // Free-text push body. Null/empty means "use the title verbatim" — no
-  // auto-generated suffix (explicitly rejected by the owner).
+  // Unused: was the free-text push body.
   message      String?
   // COMPOUND only. Ignored for SIMPLE.
   confirmMode  ConfirmMode?
@@ -104,6 +104,7 @@ model Tag {
   tasks Task[]
 }
 
+// Unused: push notifications were removed. Kept so no data gets dropped.
 // One alert config per Task; a Task can have several. Which fields apply
 // depends on the task's recurrence:
 // - DAILY/WEEKDAYS (no date): `timeOfDay` (minutes since midnight) is the

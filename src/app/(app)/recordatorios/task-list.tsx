@@ -59,8 +59,7 @@ function TaskIndicator({ task }: { task: ListedTask }) {
   if (task.doneToday) return circle;
 
   // Not done yet — tapping the indicator (or the title, see below) opens the
-  // same confirm screen the push notification deep-links to (slider or
-  // form), instead of a quick in-list toggle.
+  // confirm screen (slider or form), instead of a quick in-list toggle.
   return (
     <Link
       href={`/recordatorios/completar/${task.id}`}

@@ -1,6 +1,5 @@
 import { isSameDay } from "date-fns";
 import { SignOutButton } from "@/components/sign-out-button";
-import { PushManager } from "@/components/push-manager";
 import { StaggerIn, StaggerItem } from "@/components/stagger-in";
 import { getActiveTasks } from "@/lib/tasks";
 import { dateKey, isTaskDueOn, type Recurrence } from "@/lib/recurrence";
@@ -64,8 +63,6 @@ export default async function HomePage() {
             </section>
           </StaggerItem>
         </StaggerIn>
-
-        <PushManager />
       </main>
     </div>
   );

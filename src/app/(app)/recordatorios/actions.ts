@@ -13,16 +13,9 @@ function revalidateAll() {
   revalidatePath("/recordatorios");
 }
 
-type NotificationInput = {
-  timeOfDay?: number | null;
-  daysBefore?: number | null;
-  requireConfirmation: boolean;
-};
-
 function parseTaskFields(formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim() || null;
-  const message = String(formData.get("message") ?? "").trim() || null;
 
   const trackingType: TrackingType =
     formData.get("trackingType") === "COMPOUND" ? TrackingType.COMPOUND : TrackingType.SIMPLE;
@@ -62,9 +55,6 @@ function parseTaskFields(formData: FormData) {
     }
   }
 
-  const notificationsRaw = String(formData.get("notifications") ?? "[]");
-  const notifications: NotificationInput[] = JSON.parse(notificationsRaw);
-
   const tagsRaw = String(formData.get("tags") ?? "");
   const tagNames = tagsRaw
     .split(",")
@@ -74,14 +64,12 @@ function parseTaskFields(formData: FormData) {
   return {
     title,
     description,
-    message,
     trackingType,
     confirmMode,
     formSchema,
     dueDate,
     dueHasTime,
     recurrence,
-    notifications,
     tagNames,
   };
 }
@@ -90,14 +78,12 @@ export async function createTask(formData: FormData) {
   const {
     title,
     description,
-    message,
     trackingType,
     confirmMode,
     formSchema,
     dueDate,
     dueHasTime,
     recurrence,
-    notifications,
     tagNames,
   } = parseTaskFields(formData);
   if (!title) return;
@@ -106,7 +92,6 @@ export async function createTask(formData: FormData) {
     data: {
       title,
       description,
-      message,
       trackingType,
       confirmMode,
       formSchema: formSchema ?? undefined,
@@ -119,13 +104,6 @@ export async function createTask(formData: FormData) {
           create: { name },
         })),
       },
-      notifications: {
-        create: notifications.map((n) => ({
-          timeOfDay: n.timeOfDay ?? null,
-          daysBefore: n.daysBefore ?? null,
-          requireConfirmation: n.requireConfirmation,
-        })),
-      },
     },
   });
 
@@ -136,51 +114,38 @@ export async function updateTask(id: string, formData: FormData) {
   const {
     title,
     description,
-    message,
     trackingType,
     confirmMode,
     formSchema,
     dueDate,
     dueHasTime,
     recurrence,
-    notifications,
     tagNames,
   } = parseTaskFields(formData);
   if (!title) return;
 
-  await prisma.$transaction([
-    prisma.taskNotification.deleteMany({ where: { taskId: id } }),
-    prisma.task.update({
-      where: { id },
-      data: {
-        title,
-        description,
-        message,
-        trackingType,
-        confirmMode,
-        formSchema:
-          formSchema ??
-          (trackingType === TrackingType.COMPOUND ? undefined : Prisma.JsonNull),
-        dueDate: recurrence ? null : dueDate,
-        dueHasTime: recurrence ? false : dueHasTime,
-        recurrence: recurrence ?? undefined,
-        tags: {
-          set: [],
-          connectOrCreate: tagNames.map((name) => ({
-            where: { name },
-            create: { name },
-          })),
-        },
-        notifications: {
-          create: notifications.map((n) => ({
-            timeOfDay: n.timeOfDay ?? null,
-            daysBefore: n.daysBefore ?? null,
-            requireConfirmation: n.requireConfirmation,
-          })),
-        },
+  await prisma.task.update({
+    where: { id },
+    data: {
+      title,
+      description,
+      trackingType,
+      confirmMode,
+      formSchema:
+        formSchema ??
+        (trackingType === TrackingType.COMPOUND ? undefined : Prisma.JsonNull),
+      dueDate: recurrence ? null : dueDate,
+      dueHasTime: recurrence ? false : dueHasTime,
+      recurrence: recurrence ?? undefined,
+      tags: {
+        set: [],
+        connectOrCreate: tagNames.map((name) => ({
+          where: { name },
+          create: { name },
+        })),
       },
-    }),
-  ]);
+    },
+  });
 
   revalidateAll();
 }
@@ -212,7 +177,7 @@ export async function uncompleteTask(taskId: string, forDate: string) {
   revalidateAll();
 }
 
-/** Slider confirm reached from the task list's "completar" screen (not a push). */
+/** Slider confirm reached from the task list's "completar" screen. */
 export async function completeTaskFromScreen(taskId: string, forDate: string) {
   await prisma.taskCompletion.upsert({
     where: { taskId_forDate: { taskId, forDate: new Date(forDate) } },
@@ -223,58 +188,13 @@ export async function completeTaskFromScreen(taskId: string, forDate: string) {
   redirect("/recordatorios");
 }
 
-/** Form-mode confirm, filled directly from the task list (no push involved). */
+/** Form-mode confirm, filled directly from the task list. */
 export async function completeTaskWithData(taskId: string, forDate: string, data: FormValues) {
   await prisma.taskCompletion.upsert({
     where: { taskId_forDate: { taskId, forDate: new Date(forDate) } },
     create: { taskId, forDate: new Date(forDate), data },
     update: { data },
   });
-  revalidateAll();
-  redirect("/recordatorios");
-}
-
-/** Used by the push-notification confirmation screen (slider mode). */
-export async function confirmFromNotification(
-  taskId: string,
-  forDate: string,
-  notificationId: string
-) {
-  await prisma.$transaction([
-    prisma.taskCompletion.upsert({
-      where: { taskId_forDate: { taskId, forDate: new Date(forDate) } },
-      create: { taskId, forDate: new Date(forDate) },
-      update: {},
-    }),
-    prisma.taskNotification.update({
-      where: { id: notificationId },
-      data: { lastFiredForDate: new Date(forDate) },
-    }),
-  ]);
-
-  revalidateAll();
-  redirect("/recordatorios");
-}
-
-/** Used by the push-notification confirmation screen (form mode). */
-export async function confirmFromNotificationWithData(
-  taskId: string,
-  forDate: string,
-  notificationId: string,
-  data: FormValues
-) {
-  await prisma.$transaction([
-    prisma.taskCompletion.upsert({
-      where: { taskId_forDate: { taskId, forDate: new Date(forDate) } },
-      create: { taskId, forDate: new Date(forDate), data },
-      update: { data },
-    }),
-    prisma.taskNotification.update({
-      where: { id: notificationId },
-      data: { lastFiredForDate: new Date(forDate) },
-    }),
-  ]);
-
   revalidateAll();
   redirect("/recordatorios");
 }

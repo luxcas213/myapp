@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronRight, Eye, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,18 +17,10 @@ import type { Recurrence } from "@/lib/recurrence";
 import type { FormFieldDef } from "@/lib/form-schema";
 import { TAP_SCALE, TAP_SPRING } from "@/lib/motion";
 
-type NotificationRow = {
-  key: string;
-  time: string; // "HH:mm" — the alert's clock time either way
-  daysBefore: number; // only meaningful for date-based recurrence (NONE/MONTHLY)
-  requireConfirmation: boolean;
-};
-
 type TaskFormValue = {
   id: string;
   title: string;
   description: string | null;
-  message: string | null;
   trackingType: "SIMPLE" | "COMPOUND";
   confirmMode: "SLIDER" | "FORM" | null;
   formSchema: FormFieldDef[] | null;
@@ -36,72 +28,9 @@ type TaskFormValue = {
   dueHasTime: boolean;
   recurrence: Recurrence | null;
   tags: { name: string }[];
-  notifications: {
-    timeOfDay: number | null;
-    daysBefore: number | null;
-    requireConfirmation: boolean;
-  }[];
 };
 
 const WEEKDAY_LABELS = ["D", "L", "M", "M", "J", "V", "S"];
-const MAX_DAYS_BEFORE = 90;
-
-function minutesToTime(minutes: number) {
-  const h = Math.floor(minutes / 60)
-    .toString()
-    .padStart(2, "0");
-  const m = (minutes % 60).toString().padStart(2, "0");
-  return `${h}:${m}`;
-}
-
-function timeToMinutes(time: string) {
-  const [h, m] = time.split(":").map(Number);
-  return h * 60 + m;
-}
-
-function Stepper({
-  value,
-  onChange,
-  max = MAX_DAYS_BEFORE,
-}: {
-  value: number;
-  onChange: (n: number) => void;
-  max?: number;
-}) {
-  return (
-    <div className="flex items-center gap-1 rounded-full border border-black/10 p-1 dark:border-white/10">
-      <motion.button
-        type="button"
-        aria-label="Restar"
-        whileTap={{ scale: TAP_SCALE }}
-        transition={TAP_SPRING}
-        onClick={() => onChange(Math.max(0, value - 1))}
-        className="flex size-6 items-center justify-center rounded-full bg-zinc-100 text-sm font-semibold [-webkit-tap-highlight-color:transparent] dark:bg-zinc-800"
-      >
-        −
-      </motion.button>
-      <motion.span
-        key={value}
-        initial={{ opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.12 }}
-        className="w-6 text-center font-mono text-sm font-semibold tabular-nums"
-      >
-        {value}
-      </motion.span>
-      <motion.button
-        type="button"
-        aria-label="Sumar"
-        whileTap={{ scale: TAP_SCALE }}
-        transition={TAP_SPRING}
-        onClick={() => onChange(Math.min(max, value + 1))}
-        className="flex size-6 items-center justify-center rounded-full bg-zinc-100 text-sm font-semibold [-webkit-tap-highlight-color:transparent] dark:bg-zinc-800"
-      >
-        +
-      </motion.button>
-    </div>
-  );
-}
 
 function MonthDayGrid({
   days,
@@ -168,7 +97,6 @@ export function TaskForm({
   const [recurrenceType, setRecurrenceType] = useState<
     "NONE" | "DAILY" | "WEEKDAYS" | "MONTHLY"
   >(task?.recurrence?.type ?? "NONE");
-  const isDateBased = recurrenceType === "NONE" || recurrenceType === "MONTHLY";
 
   const [weekdays, setWeekdays] = useState<number[]>(
     task?.recurrence?.type === "WEEKDAYS" ? task.recurrence.days : []
@@ -186,15 +114,6 @@ export function TaskForm({
   const [dueHasTime, setDueHasTime] = useState(task?.dueHasTime ?? false);
   const [dueTime, setDueTime] = useState(
     task?.dueDate && task.dueHasTime ? new Date(task.dueDate).toISOString().slice(11, 16) : "09:00"
-  );
-
-  const [notifications, setNotifications] = useState<NotificationRow[]>(
-    task?.notifications.map((n, i) => ({
-      key: String(i),
-      time: minutesToTime(n.timeOfDay ?? 540),
-      daysBefore: n.daysBefore ?? 0,
-      requireConfirmation: n.requireConfirmation,
-    })) ?? []
   );
 
   const [trackingType, setTrackingType] = useState<"SIMPLE" | "COMPOUND">(
@@ -217,23 +136,6 @@ export function TaskForm({
       description: descriptionRef.current?.value ?? "",
     });
     setPreviewOpen(true);
-  }
-
-  function addNotification() {
-    setNotifications((rows) => [
-      ...rows,
-      { key: crypto.randomUUID(), time: "09:00", daysBefore: 0, requireConfirmation: false },
-    ]);
-  }
-
-  function removeNotification(key: string) {
-    setNotifications((rows) => rows.filter((r) => r.key !== key));
-  }
-
-  function updateNotification(key: string, patch: Partial<NotificationRow>) {
-    setNotifications((rows) =>
-      rows.map((r) => (r.key === key ? { ...r, ...patch } : r))
-    );
   }
 
   function toggleMonthlyDay(day: number) {
@@ -263,13 +165,6 @@ export function TaskForm({
       formData.set("dueHasTime", String(dueHasTime));
       if (dueHasTime) formData.set("dueTime", dueTime);
     }
-
-    const notificationsPayload = notifications.map((n) => ({
-      timeOfDay: timeToMinutes(n.time),
-      daysBefore: isDateBased ? n.daysBefore : null,
-      requireConfirmation: n.requireConfirmation,
-    }));
-    formData.set("notifications", JSON.stringify(notificationsPayload));
 
     formData.set("trackingType", trackingType);
     if (trackingType === "COMPOUND") {
@@ -405,78 +300,6 @@ export function TaskForm({
 
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <Label>Avisos</Label>
-          <Button type="button" variant="outline" size="sm" onClick={addNotification}>
-            <Plus className="size-4" /> Agregar aviso
-          </Button>
-        </div>
-
-        {notifications.length === 0 && (
-          <p className="text-sm text-muted-foreground">Sin avisos configurados todavía.</p>
-        )}
-
-        <AnimatePresence initial={false}>
-          {notifications.map((n) => (
-            <motion.div
-              key={n.key}
-              layout
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.18 }}
-              className="overflow-hidden"
-            >
-              <div className="flex flex-col gap-2 rounded-lg border border-black/10 p-3 dark:border-white/10">
-                <div className="flex items-center justify-between gap-2">
-                  {isDateBased ? (
-                    <div className="flex items-center gap-2 text-sm">
-                      <span>Avisame</span>
-                      <Stepper
-                        value={n.daysBefore}
-                        onChange={(v) => updateNotification(n.key, { daysBefore: v })}
-                      />
-                      <span>{n.daysBefore === 0 ? "días antes (hoy mismo)" : "días antes"}</span>
-                    </div>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">Hora del aviso</span>
-                  )}
-                  <button
-                    type="button"
-                    aria-label="Eliminar aviso"
-                    onClick={() => removeNotification(n.key)}
-                    className="shrink-0 text-zinc-400 hover:text-destructive"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">a las</span>
-                    <Input
-                      type="time"
-                      value={n.time}
-                      onChange={(e) => updateNotification(n.key, { time: e.target.value })}
-                      className="w-fit"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">Confirmar</span>
-                    <Switch
-                      checked={n.requireConfirmation}
-                      onCheckedChange={(checked) =>
-                        updateNotification(n.key, { requireConfirmation: checked })
-                      }
-                    />
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
           <Label>Seguimiento</Label>
           {trackingType === "COMPOUND" && (
             <Button type="button" variant="outline" size="sm" onClick={openPreview}>
@@ -486,7 +309,7 @@ export function TaskForm({
         </div>
         <div className="flex flex-wrap gap-2">
           <Chip pressed={trackingType === "SIMPLE"} onClick={() => setTrackingType("SIMPLE")}>
-            Solo notificación
+            Simple
           </Chip>
           <Chip pressed={trackingType === "COMPOUND"} onClick={() => setTrackingType("COMPOUND")}>
             Con historial y progreso
@@ -494,7 +317,7 @@ export function TaskForm({
         </div>
         <p className="text-xs text-muted-foreground">
           {trackingType === "SIMPLE"
-            ? "Te avisa y listo — no queda registrado en ningún lado, no aparece en Progreso."
+            ? "Queda anotado en la lista — sin registro, no aparece en Progreso."
             : "Queda en Progreso con racha y calendario. Elegí abajo cómo confirmás cada vez."}
         </p>
 
@@ -517,7 +340,7 @@ export function TaskForm({
 
               {confirmMode === "SLIDER" ? (
                 <p className="rounded-lg border border-black/10 p-3 text-xs text-muted-foreground dark:border-white/10">
-                  Al tocar la notificación, deslizás para confirmar — sirve para hábitos donde
+                  Al tocar el recordatorio, deslizás para confirmar — sirve para hábitos donde
                   solo importa si lo hiciste o no.
                 </p>
               ) : (
@@ -557,16 +380,6 @@ export function TaskForm({
                   name="description"
                   defaultValue={task?.description ?? ""}
                   placeholder="Opcional"
-                />
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="message">Mensaje de la notificación</Label>
-                <Textarea
-                  id="message"
-                  name="message"
-                  defaultValue={task?.message ?? ""}
-                  placeholder="Se arma automático si lo dejás vacío (el título)"
                 />
               </div>
 

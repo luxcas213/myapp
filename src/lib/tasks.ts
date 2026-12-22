@@ -8,7 +8,6 @@ export async function getActiveTasks() {
     where: { active: true },
     include: {
       tags: true,
-      notifications: true,
       completions: { orderBy: { forDate: "desc" } },
     },
     orderBy: { createdAt: "desc" },
